@@ -22,6 +22,7 @@ def start_tgi() -> subprocess.Popen:
         str(PORT),
         "--quantize",
         "gptq",
+        "--trust-remote-code",
         "--max-input-length",
         os.getenv("TGI_MAX_INPUT_LENGTH", "3696"),
         "--max-total-tokens",
@@ -48,13 +49,14 @@ def start_tgi() -> subprocess.Popen:
 
 
 def format_prompt(data: dict[str, Any]) -> str:
+    newline = chr(10)
     if "prompt" in data:
         prompt = str(data["prompt"])
         if prompt.startswith("<|im_start|>"):
             return prompt
         system = data.get("system")
-        prefix = f"<|im_start|>system\n{system}<|im_end|>\n" if system else ""
-        return f"{prefix}<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
+        prefix = f"<|im_start|>system{newline}{system}<|im_end|>{newline}" if system else ""
+        return f"{prefix}<|im_start|>user{newline}{prompt}<|im_end|>{newline}<|im_start|>assistant{newline}"
 
     messages = data.get("messages")
     if isinstance(messages, list):
@@ -62,9 +64,9 @@ def format_prompt(data: dict[str, Any]) -> str:
         for message in messages:
             role = str(message.get("role", "user"))
             content = str(message.get("content", ""))
-            chunks.append(f"<|im_start|>{role}\n{content}<|im_end|>")
-        chunks.append("<|im_start|>assistant\n")
-        return "\n".join(chunks)
+            chunks.append(f"<|im_start|>{role}{newline}{content}<|im_end|>")
+        chunks.append(f"<|im_start|>assistant{newline}")
+        return newline.join(chunks)
 
     raise ValueError("Input must include either 'prompt' or a 'messages' array")
 
